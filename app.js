@@ -1,23 +1,25 @@
 // =============================================
-// CART v2 — Shared Grocery List
+// CART v3 — Grocery List + Wishlist
 // =============================================
 
 const SUPABASE_URL = 'https://zkhkfusorbpylasmitrd.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpraGtmdXNvcmJweWxhc21pdHJkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI0NzM1NDksImV4cCI6MjA5ODA0OTU0OX0.CS3W2sqLUYu4DPKnGeUYU6DjiG8IKzYo9btMSPQETpg'
-
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpraGtmdXNvcmJweWxhc21pdHJkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI0NzM1NDksImV4cCI6MjA5ODA0OTU0OX0.CS3W2sqLUYu4DPKnGeUYU6DjiG8IKzYo9btMSPQETpg';
 
 const { createClient } = supabase;
 const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 // ── STATE ─────────────────────────────────────
 let items = [];
+let wishes = [];
 let activeStore = 'all';
 let qty = 1;
 let editQty = 1;
 let noteOpen = false;
+let wishNoteOpen = false;
 let orOpen = false;
 let editOrOpen = false;
 let editingItem = null;
+let promotingWish = null;
 let customStores = JSON.parse(localStorage.getItem('customStores') || '[]');
 
 // ── BUILT-IN STORES ───────────────────────────
@@ -31,20 +33,13 @@ const builtInStores = [
 ];
 
 function getAllStores() {
-  return [
-    ...builtInStores,
-    ...customStores.map(s => ({ id: s.id, label: s.label }))
-  ];
+  return [...builtInStores, ...customStores.map(s => ({ id: s.id, label: s.label }))];
 }
-
 function getStoreLabel(id) {
-  const store = getAllStores().find(s => s.id === id);
-  return store ? store.label : id;
+  return getAllStores().find(s => s.id === id)?.label || id;
 }
-
 function getStoreClass(id) {
-  if (builtInStores.find(s => s.id === id)) return id;
-  return 'custom';
+  return builtInStores.find(s => s.id === id) ? id : 'custom';
 }
 
 // ── AUTO-CATEGORIZE ───────────────────────────
@@ -70,48 +65,66 @@ function autoCategory(name) {
 }
 
 // ── DOM REFS ──────────────────────────────────
-const itemInput      = document.getElementById('item-input');
-const btnAdd         = document.getElementById('btn-add');
-const storeSelect    = document.getElementById('store-select');
-const storeSelect2   = document.getElementById('store-select-2');
-const store2Group    = document.getElementById('store2-group');
-const categorySelect = document.getElementById('category-select');
-const qtyDisplay     = document.getElementById('qty-display');
-const qtyMinus       = document.getElementById('qty-minus');
-const qtyPlus        = document.getElementById('qty-plus');
-const noteToggle     = document.getElementById('note-toggle');
-const noteInput      = document.getElementById('note-input');
-const orToggle       = document.getElementById('or-toggle');
-const itemDetails    = document.getElementById('item-details');
-const suggestionsEl  = document.getElementById('suggestions');
-const aiHint         = document.getElementById('ai-hint');
-const aiHintText     = document.getElementById('ai-hint-text');
-const itemsList      = document.getElementById('items-list');
-const emptyState     = document.getElementById('empty-state');
-const listActions    = document.getElementById('list-actions');
-const btnClear       = document.getElementById('btn-clear');
-const modalOverlay   = document.getElementById('modal-overlay');
-const modalCancel    = document.getElementById('modal-cancel');
-const modalConfirm   = document.getElementById('modal-confirm');
-const syncStatus     = document.getElementById('sync-status');
-const storeTabsEl    = document.getElementById('store-tabs');
-const btnAddStore    = document.getElementById('btn-add-store');
+const itemInput       = document.getElementById('item-input');
+const btnAdd          = document.getElementById('btn-add');
+const storeSelect     = document.getElementById('store-select');
+const storeSelect2    = document.getElementById('store-select-2');
+const store2Group     = document.getElementById('store2-group');
+const categorySelect  = document.getElementById('category-select');
+const qtyDisplay      = document.getElementById('qty-display');
+const qtyMinus        = document.getElementById('qty-minus');
+const qtyPlus         = document.getElementById('qty-plus');
+const noteToggle      = document.getElementById('note-toggle');
+const noteInput       = document.getElementById('note-input');
+const orToggle        = document.getElementById('or-toggle');
+const itemDetails     = document.getElementById('item-details');
+const suggestionsEl   = document.getElementById('suggestions');
+const aiHint          = document.getElementById('ai-hint');
+const aiHintText      = document.getElementById('ai-hint-text');
+const itemsList       = document.getElementById('items-list');
+const emptyState      = document.getElementById('empty-state');
+const listActions     = document.getElementById('list-actions');
+const btnClear        = document.getElementById('btn-clear');
+const modalOverlay    = document.getElementById('modal-overlay');
+const modalCancel     = document.getElementById('modal-cancel');
+const modalConfirm    = document.getElementById('modal-confirm');
+const syncStatus      = document.getElementById('sync-status');
+const storeTabsEl     = document.getElementById('store-tabs');
+const btnAddStore     = document.getElementById('btn-add-store');
+const groceryMode     = document.getElementById('grocery-mode');
+const wishlistMode    = document.getElementById('wishlist-mode');
+const btnWishlistMode = document.getElementById('btn-wishlist-mode');
+const btnBack         = document.getElementById('btn-back');
+
+// Wish form
+const wishInput       = document.getElementById('wish-input');
+const btnWishAdd      = document.getElementById('btn-wish-add');
+const wishDetails     = document.getElementById('wish-details');
+const wishPerson      = document.getElementById('wish-person');
+const wishStore       = document.getElementById('wish-store');
+const wishPriority    = document.getElementById('wish-priority');
+const wishNoteToggle  = document.getElementById('wish-note-toggle');
+const wishNoteInput   = document.getElementById('wish-note-input');
+const ramonWishes     = document.getElementById('ramon-wishes');
+const loeyWishes      = document.getElementById('loey-wishes');
+const ramonEmpty      = document.getElementById('ramon-empty');
+const loeyEmpty       = document.getElementById('loey-empty');
 
 // Edit modal
-const editModal      = document.getElementById('edit-modal');
-const editName       = document.getElementById('edit-name');
-const editStore      = document.getElementById('edit-store');
-const editStore2     = document.getElementById('edit-store2');
-const editStore2Group= document.getElementById('edit-store2-group');
-const editAddOr      = document.getElementById('edit-add-or');
-const removeOr       = document.getElementById('remove-or');
-const editCategory   = document.getElementById('edit-category');
-const editQtyDisplay = document.getElementById('edit-qty-display');
-const editQtyMinus   = document.getElementById('edit-qty-minus');
-const editQtyPlus    = document.getElementById('edit-qty-plus');
-const editNote       = document.getElementById('edit-note');
-const editCancel     = document.getElementById('edit-cancel');
-const editSave       = document.getElementById('edit-save');
+const editModal       = document.getElementById('edit-modal');
+const editName        = document.getElementById('edit-name');
+const editStore       = document.getElementById('edit-store');
+const editStore2      = document.getElementById('edit-store2');
+const editStore2Group = document.getElementById('edit-store2-group');
+const editAddOr       = document.getElementById('edit-add-or');
+const removeOr        = document.getElementById('remove-or');
+const editCategory    = document.getElementById('edit-category');
+const editQtyDisplay  = document.getElementById('edit-qty-display');
+const editQtyMinus    = document.getElementById('edit-qty-minus');
+const editQtyPlus     = document.getElementById('edit-qty-plus');
+const editNote        = document.getElementById('edit-note');
+const editCancel      = document.getElementById('edit-cancel');
+const editSave        = document.getElementById('edit-save');
 
 // Store modal
 const storeModal        = document.getElementById('store-modal');
@@ -119,10 +132,28 @@ const newStoreInput     = document.getElementById('new-store-input');
 const storeModalCancel  = document.getElementById('store-modal-cancel');
 const storeModalConfirm = document.getElementById('store-modal-confirm');
 
+// Promote modal
+const promoteModal   = document.getElementById('promote-modal');
+const promoteBody    = document.getElementById('promote-body');
+const promoteCancel  = document.getElementById('promote-cancel');
+const promoteConfirm = document.getElementById('promote-confirm');
+
+// ── MODE SWITCHING ────────────────────────────
+btnWishlistMode.addEventListener('click', () => {
+  groceryMode.style.display = 'none';
+  wishlistMode.style.display = 'block';
+  btnWishlistMode.classList.add('active');
+});
+
+btnBack.addEventListener('click', () => {
+  wishlistMode.style.display = 'none';
+  groceryMode.style.display = 'block';
+  btnWishlistMode.classList.remove('active');
+});
+
 // ── RENDER TABS ───────────────────────────────
 function renderTabs() {
   storeTabsEl.innerHTML = '';
-
   const allTab = document.createElement('button');
   allTab.className = `tab${activeStore === 'all' ? ' active' : ''}`;
   allTab.dataset.store = 'all';
@@ -143,10 +174,7 @@ function renderTabs() {
     if (!tab) return;
     activeStore = tab.dataset.store;
     renderTabs();
-    // Pre-select store in add form
-    if (activeStore !== 'all') {
-      storeSelect.value = activeStore;
-    }
+    if (activeStore !== 'all') storeSelect.value = activeStore;
     renderList();
   });
 }
@@ -154,22 +182,21 @@ function renderTabs() {
 // ── POPULATE STORE SELECTS ────────────────────
 function populateStoreSelects() {
   const stores = getAllStores();
-  [storeSelect, storeSelect2, editStore, editStore2].forEach(sel => {
+  [storeSelect, storeSelect2, editStore, editStore2, wishStore].forEach(sel => {
+    if (!sel) return;
     const current = sel.value;
     sel.innerHTML = '';
     stores.forEach(s => {
       const opt = document.createElement('option');
-      opt.value = s.id;
-      opt.textContent = s.label;
+      opt.value = s.id; opt.textContent = s.label;
       sel.appendChild(opt);
     });
     if (current) sel.value = current;
   });
-  // Pre-select active store
   if (activeStore !== 'all') storeSelect.value = activeStore;
 }
 
-// ── INPUT EVENTS ──────────────────────────────
+// ── GROCERY INPUTS ────────────────────────────
 itemInput.addEventListener('input', () => {
   const val = itemInput.value.trim();
   if (val.length > 0) {
@@ -209,6 +236,20 @@ btnClear.addEventListener('click', () => { modalOverlay.style.display = 'flex'; 
 modalCancel.addEventListener('click', () => { modalOverlay.style.display = 'none'; });
 modalConfirm.addEventListener('click', clearChecked);
 
+// ── WISHLIST INPUTS ───────────────────────────
+wishInput.addEventListener('input', () => {
+  wishDetails.style.display = wishInput.value.trim().length > 0 ? 'block' : 'none';
+});
+wishInput.addEventListener('keydown', e => { if (e.key === 'Enter') addWish(); });
+btnWishAdd.addEventListener('click', addWish);
+
+wishNoteToggle.addEventListener('click', () => {
+  wishNoteOpen = !wishNoteOpen;
+  wishNoteInput.style.display = wishNoteOpen ? 'block' : 'none';
+  wishNoteToggle.textContent = wishNoteOpen ? '− Remove note' : '+ Add note';
+  if (wishNoteOpen) wishNoteInput.focus();
+});
+
 // ── ADD STORE ─────────────────────────────────
 btnAddStore.addEventListener('click', () => {
   newStoreInput.value = '';
@@ -223,10 +264,7 @@ function confirmAddStore() {
   const name = newStoreInput.value.trim();
   if (!name) return;
   const id = name.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
-  if (getAllStores().find(s => s.id === id)) {
-    alert('A store with that name already exists!');
-    return;
-  }
+  if (getAllStores().find(s => s.id === id)) { alert('Store already exists!'); return; }
   customStores.push({ id, label: name });
   localStorage.setItem('customStores', JSON.stringify(customStores));
   storeModal.style.display = 'none';
@@ -247,47 +285,52 @@ function updateSuggestions(val) {
     chip.textContent = name;
     chip.addEventListener('click', () => {
       itemInput.value = name;
-      const cat = autoCategory(name);
-      categorySelect.value = cat;
+      categorySelect.value = autoCategory(name);
       itemDetails.style.display = 'block';
       aiHint.style.display = 'flex';
-      aiHintText.textContent = `Auto-categorized as "${cat}"`;
+      aiHintText.textContent = `Auto-categorized as "${autoCategory(name)}"`;
       suggestionsEl.innerHTML = '';
     });
     suggestionsEl.appendChild(chip);
   });
 }
 
-// ── ADD ITEM ──────────────────────────────────
+// ── ADD GROCERY ITEM ──────────────────────────
 async function addItem() {
   const name = itemInput.value.trim();
   if (!name) return;
-
-  const store2Val = orOpen ? storeSelect2.value : null;
-
-  const newItem = {
-    name,
-    store: storeSelect.value,
-    store2: store2Val || null,
-    category: categorySelect.value,
-    quantity: qty,
+  const { error } = await db.from('grocery_items').insert({
+    name, store: storeSelect.value,
+    store2: orOpen ? storeSelect2.value : null,
+    category: categorySelect.value, quantity: qty,
     note: noteOpen ? noteInput.value.trim() : '',
-    checked: false,
-    created_at: new Date().toISOString(),
-  };
-
-  const { error } = await db.from('grocery_items').insert(newItem);
+    checked: false, created_at: new Date().toISOString(),
+  });
   if (error) { console.error(error); return; }
-
-  // Reset form
-  itemInput.value = '';
-  itemDetails.style.display = 'none';
-  suggestionsEl.innerHTML = '';
-  aiHint.style.display = 'none';
+  itemInput.value = ''; itemDetails.style.display = 'none';
+  suggestionsEl.innerHTML = ''; aiHint.style.display = 'none';
   qty = 1; qtyDisplay.textContent = '1';
   noteOpen = false; noteInput.style.display = 'none'; noteInput.value = ''; noteToggle.textContent = '+ Add note';
   orOpen = false; store2Group.style.display = 'none'; orToggle.textContent = '+ Add "or" store';
   itemInput.focus();
+}
+
+// ── ADD WISH ──────────────────────────────────
+async function addWish() {
+  const name = wishInput.value.trim();
+  if (!name) return;
+  const { error } = await db.from('wish_items').insert({
+    name, person: wishPerson.value,
+    store: wishStore.value,
+    priority: wishPriority.value,
+    note: wishNoteOpen ? wishNoteInput.value.trim() : '',
+    created_at: new Date().toISOString(),
+  });
+  if (error) { console.error(error); return; }
+  wishInput.value = ''; wishDetails.style.display = 'none';
+  wishNoteOpen = false; wishNoteInput.style.display = 'none'; wishNoteInput.value = ''; wishNoteToggle.textContent = '+ Add note';
+  wishPriority.value = 'normal';
+  wishInput.focus();
 }
 
 // ── TOGGLE CHECK ──────────────────────────────
@@ -295,225 +338,263 @@ async function toggleCheck(id, current) {
   await db.from('grocery_items').update({ checked: !current }).eq('id', id);
 }
 
-// ── DELETE ITEM ───────────────────────────────
+// ── DELETE ────────────────────────────────────
 async function deleteItem(id) {
   await db.from('grocery_items').delete().eq('id', id);
+}
+async function deleteWish(id) {
+  await db.from('wish_items').delete().eq('id', id);
 }
 
 // ── CLEAR CHECKED ─────────────────────────────
 async function clearChecked() {
   modalOverlay.style.display = 'none';
-  const checkedIds = items.filter(i => i.checked).map(i => i.id);
-  if (checkedIds.length === 0) return;
-  await db.from('grocery_items').delete().in('id', checkedIds);
+  const ids = items.filter(i => i.checked).map(i => i.id);
+  if (ids.length) await db.from('grocery_items').delete().in('id', ids);
 }
+
+// ── PROMOTE WISH TO CART ──────────────────────
+function openPromote(wish) {
+  promotingWish = wish;
+  promoteBody.textContent = `Add "${wish.name}" to the grocery list at ${getStoreLabel(wish.store)}?`;
+  promoteModal.style.display = 'flex';
+}
+
+promoteCancel.addEventListener('click', () => { promoteModal.style.display = 'none'; promotingWish = null; });
+promoteConfirm.addEventListener('click', async () => {
+  if (!promotingWish) return;
+  await db.from('grocery_items').insert({
+    name: promotingWish.name, store: promotingWish.store,
+    store2: null, category: autoCategory(promotingWish.name),
+    quantity: 1, note: promotingWish.note || '',
+    checked: false, created_at: new Date().toISOString(),
+  });
+  promoteModal.style.display = 'none';
+  promotingWish = null;
+});
 
 // ── EDIT ITEM ─────────────────────────────────
 function openEdit(item) {
-  editingItem = item;
-  editQty = item.quantity || 1;
-  editName.value = item.name;
-  editCategory.value = item.category;
-  editQtyDisplay.textContent = editQty;
-  editNote.value = item.note || '';
-  populateStoreSelects();
-  editStore.value = item.store;
-
+  editingItem = item; editQty = item.quantity || 1;
+  editName.value = item.name; editCategory.value = item.category;
+  editQtyDisplay.textContent = editQty; editNote.value = item.note || '';
+  populateStoreSelects(); editStore.value = item.store;
   if (item.store2) {
-    editOrOpen = true;
-    editStore2Group.style.display = 'block';
-    editAddOr.style.display = 'none';
-    editStore2.value = item.store2;
+    editOrOpen = true; editStore2Group.style.display = 'block';
+    editAddOr.style.display = 'none'; editStore2.value = item.store2;
   } else {
-    editOrOpen = false;
-    editStore2Group.style.display = 'none';
-    editAddOr.style.display = 'block';
+    editOrOpen = false; editStore2Group.style.display = 'none'; editAddOr.style.display = 'block';
   }
-
   editModal.style.display = 'flex';
 }
 
 editQtyMinus.addEventListener('click', () => { if (editQty > 1) { editQty--; editQtyDisplay.textContent = editQty; } });
 editQtyPlus.addEventListener('click', () => { if (editQty < 99) { editQty++; editQtyDisplay.textContent = editQty; } });
-
-editAddOr.addEventListener('click', () => {
-  editOrOpen = true;
-  editStore2Group.style.display = 'block';
-  editAddOr.style.display = 'none';
-  populateStoreSelects();
-});
-
-removeOr.addEventListener('click', () => {
-  editOrOpen = false;
-  editStore2Group.style.display = 'none';
-  editAddOr.style.display = 'block';
-});
-
+editAddOr.addEventListener('click', () => { editOrOpen = true; editStore2Group.style.display = 'block'; editAddOr.style.display = 'none'; populateStoreSelects(); });
+removeOr.addEventListener('click', () => { editOrOpen = false; editStore2Group.style.display = 'none'; editAddOr.style.display = 'block'; });
 editCancel.addEventListener('click', () => { editModal.style.display = 'none'; editingItem = null; });
-
 editSave.addEventListener('click', async () => {
   if (!editingItem) return;
-  const updated = {
-    name: editName.value.trim(),
-    store: editStore.value,
+  await db.from('grocery_items').update({
+    name: editName.value.trim(), store: editStore.value,
     store2: editOrOpen ? editStore2.value : null,
-    category: editCategory.value,
-    quantity: editQty,
-    note: editNote.value.trim(),
-  };
-  await db.from('grocery_items').update(updated).eq('id', editingItem.id);
-  editModal.style.display = 'none';
-  editingItem = null;
+    category: editCategory.value, quantity: editQty, note: editNote.value.trim(),
+  }).eq('id', editingItem.id);
+  editModal.style.display = 'none'; editingItem = null;
 });
 
-// ── RENDER LIST ───────────────────────────────
+// ── RENDER GROCERY LIST ───────────────────────
 function renderList() {
-  // Filter by active store — items show if store OR store2 matches
   const filtered = activeStore === 'all'
-    ? items
-    : items.filter(i => i.store === activeStore || i.store2 === activeStore);
-
+    ? items : items.filter(i => i.store === activeStore || i.store2 === activeStore);
   const hasChecked = filtered.some(i => i.checked);
   listActions.style.display = hasChecked ? 'block' : 'none';
   emptyState.style.display = filtered.length === 0 ? 'block' : 'none';
 
   const sorted = [...filtered].sort((a, b) => {
     if (a.checked !== b.checked) return a.checked ? 1 : -1;
-    if (a.category < b.category) return -1;
-    if (a.category > b.category) return 1;
-    return 0;
+    return a.category < b.category ? -1 : a.category > b.category ? 1 : 0;
   });
 
   const groups = {};
-  sorted.forEach(item => {
-    if (!groups[item.category]) groups[item.category] = [];
-    groups[item.category].push(item);
-  });
+  sorted.forEach(item => { if (!groups[item.category]) groups[item.category] = []; groups[item.category].push(item); });
 
   itemsList.innerHTML = '';
-
   Object.entries(groups).forEach(([cat, catItems]) => {
     const group = document.createElement('div');
     group.className = 'category-group';
-
     const label = document.createElement('span');
-    label.className = 'category-label';
-    label.textContent = cat;
+    label.className = 'category-label'; label.textContent = cat;
     group.appendChild(label);
 
     catItems.forEach(item => {
       const row = document.createElement('div');
       row.className = `item-row${item.checked ? ' checked' : ''}`;
 
-      // Primary store dot
       const dot = document.createElement('div');
       dot.className = `store-dot ${getStoreClass(item.store)}`;
 
-      // Checkbox
       const check = document.createElement('button');
       check.className = `item-check${item.checked ? ' checked' : ''}`;
       check.innerHTML = item.checked ? '✓' : '';
       check.addEventListener('click', () => toggleCheck(item.id, item.checked));
 
-      // Info
       const info = document.createElement('div');
       info.className = 'item-info';
-
       const nameEl = document.createElement('div');
       nameEl.className = 'item-name';
       nameEl.textContent = item.quantity > 1 ? `${item.name} ×${item.quantity}` : item.name;
       info.appendChild(nameEl);
 
-      // Store tags + OR
       const meta = document.createElement('div');
       meta.className = 'item-meta';
-
       if (activeStore === 'all' || item.store2) {
         const tag1 = document.createElement('span');
         tag1.className = `item-store-tag ${getStoreClass(item.store)}`;
         tag1.textContent = getStoreLabel(item.store);
         meta.appendChild(tag1);
-
         if (item.store2) {
           const orDiv = document.createElement('span');
-          orDiv.className = 'or-divider';
-          orDiv.textContent = 'or';
+          orDiv.className = 'or-divider'; orDiv.textContent = 'or';
           meta.appendChild(orDiv);
-
           const tag2 = document.createElement('span');
           tag2.className = `item-store-tag ${getStoreClass(item.store2)}`;
           tag2.textContent = getStoreLabel(item.store2);
           meta.appendChild(tag2);
         }
       }
-
       if (item.note) {
         const noteEl = document.createElement('span');
-        noteEl.className = 'item-note';
-        noteEl.textContent = item.note;
+        noteEl.className = 'item-note'; noteEl.textContent = item.note;
         meta.appendChild(noteEl);
       }
-
       if (meta.children.length > 0) info.appendChild(meta);
 
-      // Actions
       const actions = document.createElement('div');
       actions.className = 'item-actions';
-
       const editBtn = document.createElement('button');
-      editBtn.className = 'item-edit';
-      editBtn.innerHTML = '✏️';
-      editBtn.setAttribute('aria-label', 'Edit item');
+      editBtn.className = 'item-edit'; editBtn.innerHTML = '✏️';
       editBtn.addEventListener('click', () => openEdit(item));
-
       const del = document.createElement('button');
-      del.className = 'item-delete';
-      del.innerHTML = '×';
-      del.setAttribute('aria-label', 'Remove item');
+      del.className = 'item-delete'; del.innerHTML = '×';
       del.addEventListener('click', () => deleteItem(item.id));
+      actions.appendChild(editBtn); actions.appendChild(del);
 
-      actions.appendChild(editBtn);
-      actions.appendChild(del);
-
-      row.appendChild(dot);
-      row.appendChild(check);
-      row.appendChild(info);
-      row.appendChild(actions);
+      row.appendChild(dot); row.appendChild(check);
+      row.appendChild(info); row.appendChild(actions);
       group.appendChild(row);
     });
-
     itemsList.appendChild(group);
   });
+}
+
+// ── RENDER WISHLIST ───────────────────────────
+function renderWishes() {
+  const ramonList = wishes.filter(w => w.person === 'Ramon').sort((a,b) => {
+    if (a.priority === 'high' && b.priority !== 'high') return -1;
+    if (b.priority === 'high' && a.priority !== 'high') return 1;
+    return 0;
+  });
+  const loeyList = wishes.filter(w => w.person === 'Loey').sort((a,b) => {
+    if (a.priority === 'high' && b.priority !== 'high') return -1;
+    if (b.priority === 'high' && a.priority !== 'high') return 1;
+    return 0;
+  });
+
+  ramonEmpty.style.display = ramonList.length === 0 ? 'block' : 'none';
+  loeyEmpty.style.display = loeyList.length === 0 ? 'block' : 'none';
+
+  // Clear existing wish rows
+  [...ramonWishes.querySelectorAll('.wish-row')].forEach(el => el.remove());
+  [...loeyWishes.querySelectorAll('.wish-row')].forEach(el => el.remove());
+
+  function buildWishRow(wish) {
+    const row = document.createElement('div');
+    row.className = `wish-row${wish.priority === 'high' ? ' priority-high' : ''}`;
+
+    const top = document.createElement('div');
+    top.className = 'wish-top';
+
+    if (wish.priority === 'high') {
+      const star = document.createElement('span');
+      star.className = 'wish-star'; star.textContent = '⭐';
+      top.appendChild(star);
+    }
+
+    const name = document.createElement('div');
+    name.className = 'wish-name'; name.textContent = wish.name;
+
+    const actions = document.createElement('div');
+    actions.className = 'wish-actions';
+
+    const promote = document.createElement('button');
+    promote.className = 'btn-promote'; promote.textContent = '🛒 Add to Cart';
+    promote.addEventListener('click', () => openPromote(wish));
+
+    const del = document.createElement('button');
+    del.className = 'wish-delete'; del.innerHTML = '×';
+    del.addEventListener('click', () => deleteWish(wish.id));
+
+    actions.appendChild(promote); actions.appendChild(del);
+    top.appendChild(name); top.appendChild(actions);
+    row.appendChild(top);
+
+    const meta = document.createElement('div');
+    meta.className = 'wish-meta';
+    const storeTag = document.createElement('span');
+    storeTag.className = `wish-store-tag ${getStoreClass(wish.store)}`;
+    storeTag.textContent = getStoreLabel(wish.store);
+    meta.appendChild(storeTag);
+
+    if (wish.note) {
+      const noteEl = document.createElement('span');
+      noteEl.className = 'wish-note'; noteEl.textContent = wish.note;
+      meta.appendChild(noteEl);
+    }
+    row.appendChild(meta);
+    return row;
+  }
+
+  ramonList.forEach(w => ramonWishes.appendChild(buildWishRow(w)));
+  loeyList.forEach(w => loeyWishes.appendChild(buildWishRow(w)));
 }
 
 // ── SUPABASE REALTIME ─────────────────────────
 async function loadItems() {
   const { data, error } = await db.from('grocery_items').select('*').order('created_at', { ascending: true });
-  if (error) { syncStatus.textContent = '⚠ Connection error'; return; }
+  if (error) { syncStatus.textContent = '⚠ Error'; return; }
   items = data || [];
   syncStatus.textContent = '● Live';
   renderList();
 }
 
+async function loadWishes() {
+  const { data, error } = await db.from('wish_items').select('*').order('created_at', { ascending: true });
+  if (error) return;
+  wishes = data || [];
+  renderWishes();
+}
+
 function subscribeRealtime() {
-  db.channel('grocery_items_changes')
+  db.channel('grocery_changes')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'grocery_items' }, payload => {
       if (payload.eventType === 'INSERT') items.push(payload.new);
-      else if (payload.eventType === 'UPDATE') {
-        const idx = items.findIndex(i => i.id === payload.new.id);
-        if (idx !== -1) items[idx] = payload.new;
-      } else if (payload.eventType === 'DELETE') {
-        items = items.filter(i => i.id !== payload.old.id);
-      }
+      else if (payload.eventType === 'UPDATE') { const i = items.findIndex(x => x.id === payload.new.id); if (i !== -1) items[i] = payload.new; }
+      else if (payload.eventType === 'DELETE') items = items.filter(x => x.id !== payload.old.id);
       renderList();
     })
-    .subscribe(status => {
-      syncStatus.textContent = status === 'SUBSCRIBED' ? '● Live' : 'Reconnecting...';
-    });
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'wish_items' }, payload => {
+      if (payload.eventType === 'INSERT') wishes.push(payload.new);
+      else if (payload.eventType === 'UPDATE') { const i = wishes.findIndex(x => x.id === payload.new.id); if (i !== -1) wishes[i] = payload.new; }
+      else if (payload.eventType === 'DELETE') wishes = wishes.filter(x => x.id !== payload.old.id);
+      renderWishes();
+    })
+    .subscribe(status => { syncStatus.textContent = status === 'SUBSCRIBED' ? '● Live' : 'Reconnecting...'; });
 }
 
 // ── INIT ──────────────────────────────────────
 populateStoreSelects();
 renderTabs();
 loadItems();
+loadWishes();
 subscribeRealtime();
