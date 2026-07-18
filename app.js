@@ -251,8 +251,45 @@ wishNoteToggle.addEventListener('click', () => {
 });
 
 // ── ADD STORE ─────────────────────────────────
+const customStoresList = document.getElementById('custom-stores-list');
+
+function renderCustomStoresList() {
+  customStoresList.innerHTML = '';
+  if (customStores.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'no-custom-stores';
+    empty.textContent = 'No custom stores added yet.';
+    customStoresList.appendChild(empty);
+    return;
+  }
+  customStores.forEach(store => {
+    const row = document.createElement('div');
+    row.className = 'custom-store-row';
+    const name = document.createElement('span');
+    name.className = 'custom-store-name';
+    name.textContent = store.label;
+    const del = document.createElement('button');
+    del.className = 'btn-delete-store';
+    del.innerHTML = '×';
+    del.title = 'Remove store';
+    del.addEventListener('click', () => {
+      customStores = customStores.filter(s => s.id !== store.id);
+      localStorage.setItem('customStores', JSON.stringify(customStores));
+      renderCustomStoresList();
+      populateStoreSelects();
+      if (activeStore === store.id) activeStore = 'all';
+      renderTabs();
+      renderList();
+    });
+    row.appendChild(name);
+    row.appendChild(del);
+    customStoresList.appendChild(row);
+  });
+}
+
 btnAddStore.addEventListener('click', () => {
   newStoreInput.value = '';
+  renderCustomStoresList();
   storeModal.style.display = 'flex';
   setTimeout(() => newStoreInput.focus(), 100);
 });
@@ -267,7 +304,8 @@ function confirmAddStore() {
   if (getAllStores().find(s => s.id === id)) { alert('Store already exists!'); return; }
   customStores.push({ id, label: name });
   localStorage.setItem('customStores', JSON.stringify(customStores));
-  storeModal.style.display = 'none';
+  newStoreInput.value = '';
+  renderCustomStoresList();
   populateStoreSelects();
   renderTabs();
 }

@@ -238,18 +238,19 @@
       </div>
     </div>
 
-    <!-- Add Store Modal -->
+    <!-- Manage Stores Modal -->
     <div class="modal-overlay" id="store-modal" style="display:none">
       <div class="modal">
-        <p class="modal-title">Add a Store</p>
-        <p class="modal-body">It will appear as its own tab in the store bar.</p>
-        <div class="field-group full-width" style="margin-bottom:16px">
-          <label>Store Name</label>
+        <p class="modal-title">Manage Stores</p>
+        <p class="modal-body">Add a new store or remove ones you no longer need.</p>
+        <div class="field-group full-width" style="margin-bottom:8px">
+          <label>New Store Name</label>
           <input type="text" id="new-store-input" class="edit-input" placeholder="e.g. Home Depot" />
         </div>
+        <button class="btn-confirm" id="store-modal-confirm" style="width:100%;margin-bottom:16px">Add Store</button>
+        <div id="custom-stores-list"></div>
         <div class="modal-actions">
-          <button class="btn-cancel" id="store-modal-cancel">Cancel</button>
-          <button class="btn-confirm" id="store-modal-confirm">Add Store</button>
+          <button class="btn-cancel" id="store-modal-cancel">Done</button>
         </div>
       </div>
     </div>
