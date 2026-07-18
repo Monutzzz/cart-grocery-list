@@ -616,5 +616,5 @@ main {
   .field-group select { width: 100%; }
   .qty-group { align-self: flex-start; }
   .header-right { gap: 5px; }
-  .btn-add-store { display: none; }
+  .btn-add-store { padding: 5px 8px; font-size: 11px; }
 }
