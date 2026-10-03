@@ -321,6 +321,29 @@ main {
 .empty-icon { font-size: 36px; margin-bottom: 10px; }
 .empty-state p { font-size: 14px; line-height: 1.6; }
 
+/* Store group (All tab) */
+.store-group { margin-bottom: 20px; }
+
+.store-group-header {
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  padding: 8px 10px;
+  border-radius: 8px 8px 0 0;
+  margin-bottom: 6px;
+  border-left: 3px solid;
+}
+
+.store-group-header.frys    { background: var(--frys-bg);    color: var(--frys);    border-color: var(--frys); }
+.store-group-header.costco  { background: var(--costco-bg);  color: var(--costco);  border-color: var(--costco); }
+.store-group-header.sams    { background: var(--sams-bg);    color: var(--sams);    border-color: var(--sams); }
+.store-group-header.walmart { background: var(--walmart-bg); color: #9A7200;        border-color: var(--walmart); }
+.store-group-header.target  { background: var(--target-bg);  color: var(--target);  border-color: var(--target); }
+.store-group-header.other   { background: var(--other-bg);   color: var(--other);   border-color: var(--other); }
+.store-group-header.custom  { background: var(--custom-bg);  color: var(--custom);  border-color: var(--custom); }
+
 .category-group { margin-bottom: 8px; }
 .category-label {
   font-size: 11px; font-weight: 600;

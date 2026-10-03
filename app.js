@@ -441,6 +441,65 @@ editSave.addEventListener('click', async () => {
   editModal.style.display = 'none'; editingItem = null;
 });
 
+// ── BUILD ITEM ROW ────────────────────────────
+function buildItemRow(item, showStoreTag) {
+  const row = document.createElement('div');
+  row.className = `item-row${item.checked ? ' checked' : ''}`;
+
+  const dot = document.createElement('div');
+  dot.className = `store-dot ${getStoreClass(item.store)}`;
+
+  const check = document.createElement('button');
+  check.className = `item-check${item.checked ? ' checked' : ''}`;
+  check.innerHTML = item.checked ? '✓' : '';
+  check.addEventListener('click', () => toggleCheck(item.id, item.checked));
+
+  const info = document.createElement('div');
+  info.className = 'item-info';
+  const nameEl = document.createElement('div');
+  nameEl.className = 'item-name';
+  nameEl.textContent = item.quantity > 1 ? `${item.name} ×${item.quantity}` : item.name;
+  info.appendChild(nameEl);
+
+  const meta = document.createElement('div');
+  meta.className = 'item-meta';
+  if (showStoreTag) {
+    const tag1 = document.createElement('span');
+    tag1.className = `item-store-tag ${getStoreClass(item.store)}`;
+    tag1.textContent = getStoreLabel(item.store);
+    meta.appendChild(tag1);
+  }
+  if (item.store2) {
+    const orDiv = document.createElement('span');
+    orDiv.className = 'or-divider'; orDiv.textContent = 'or';
+    meta.appendChild(orDiv);
+    const tag2 = document.createElement('span');
+    tag2.className = `item-store-tag ${getStoreClass(item.store2)}`;
+    tag2.textContent = getStoreLabel(item.store2);
+    meta.appendChild(tag2);
+  }
+  if (item.note) {
+    const noteEl = document.createElement('span');
+    noteEl.className = 'item-note'; noteEl.textContent = item.note;
+    meta.appendChild(noteEl);
+  }
+  if (meta.children.length > 0) info.appendChild(meta);
+
+  const actions = document.createElement('div');
+  actions.className = 'item-actions';
+  const editBtn = document.createElement('button');
+  editBtn.className = 'item-edit'; editBtn.innerHTML = '✏️';
+  editBtn.addEventListener('click', () => openEdit(item));
+  const del = document.createElement('button');
+  del.className = 'item-delete'; del.innerHTML = '×';
+  del.addEventListener('click', () => deleteItem(item.id));
+  actions.appendChild(editBtn); actions.appendChild(del);
+
+  row.appendChild(dot); row.appendChild(check);
+  row.appendChild(info); row.appendChild(actions);
+  return row;
+}
+
 // ── RENDER GROCERY LIST ───────────────────────
 function renderList() {
   const filtered = activeStore === 'all'
@@ -448,82 +507,79 @@ function renderList() {
   const hasChecked = filtered.some(i => i.checked);
   listActions.style.display = hasChecked ? 'block' : 'none';
   emptyState.style.display = filtered.length === 0 ? 'block' : 'none';
-
-  const sorted = [...filtered].sort((a, b) => {
-    if (a.checked !== b.checked) return a.checked ? 1 : -1;
-    return a.category < b.category ? -1 : a.category > b.category ? 1 : 0;
-  });
-
-  const groups = {};
-  sorted.forEach(item => { if (!groups[item.category]) groups[item.category] = []; groups[item.category].push(item); });
-
   itemsList.innerHTML = '';
-  Object.entries(groups).forEach(([cat, catItems]) => {
-    const group = document.createElement('div');
-    group.className = 'category-group';
-    const label = document.createElement('span');
-    label.className = 'category-label'; label.textContent = cat;
-    group.appendChild(label);
 
-    catItems.forEach(item => {
-      const row = document.createElement('div');
-      row.className = `item-row${item.checked ? ' checked' : ''}`;
+  if (activeStore === 'all') {
+    // ── ALL TAB: group by store first, then category within each store ──
+    const storeOrder = getAllStores().map(s => s.id);
+    const byStore = {};
+    storeOrder.forEach(sid => { byStore[sid] = []; });
 
-      const dot = document.createElement('div');
-      dot.className = `store-dot ${getStoreClass(item.store)}`;
-
-      const check = document.createElement('button');
-      check.className = `item-check${item.checked ? ' checked' : ''}`;
-      check.innerHTML = item.checked ? '✓' : '';
-      check.addEventListener('click', () => toggleCheck(item.id, item.checked));
-
-      const info = document.createElement('div');
-      info.className = 'item-info';
-      const nameEl = document.createElement('div');
-      nameEl.className = 'item-name';
-      nameEl.textContent = item.quantity > 1 ? `${item.name} ×${item.quantity}` : item.name;
-      info.appendChild(nameEl);
-
-      const meta = document.createElement('div');
-      meta.className = 'item-meta';
-      if (activeStore === 'all' || item.store2) {
-        const tag1 = document.createElement('span');
-        tag1.className = `item-store-tag ${getStoreClass(item.store)}`;
-        tag1.textContent = getStoreLabel(item.store);
-        meta.appendChild(tag1);
-        if (item.store2) {
-          const orDiv = document.createElement('span');
-          orDiv.className = 'or-divider'; orDiv.textContent = 'or';
-          meta.appendChild(orDiv);
-          const tag2 = document.createElement('span');
-          tag2.className = `item-store-tag ${getStoreClass(item.store2)}`;
-          tag2.textContent = getStoreLabel(item.store2);
-          meta.appendChild(tag2);
-        }
+    [...filtered].sort((a, b) => {
+      if (a.checked !== b.checked) return a.checked ? 1 : -1;
+      return a.category < b.category ? -1 : a.category > b.category ? 1 : 0;
+    }).forEach(item => {
+      if (byStore[item.store] !== undefined) {
+        byStore[item.store].push(item);
+      } else {
+        if (!byStore['other']) byStore['other'] = [];
+        byStore['other'].push(item);
       }
-      if (item.note) {
-        const noteEl = document.createElement('span');
-        noteEl.className = 'item-note'; noteEl.textContent = item.note;
-        meta.appendChild(noteEl);
-      }
-      if (meta.children.length > 0) info.appendChild(meta);
-
-      const actions = document.createElement('div');
-      actions.className = 'item-actions';
-      const editBtn = document.createElement('button');
-      editBtn.className = 'item-edit'; editBtn.innerHTML = '✏️';
-      editBtn.addEventListener('click', () => openEdit(item));
-      const del = document.createElement('button');
-      del.className = 'item-delete'; del.innerHTML = '×';
-      del.addEventListener('click', () => deleteItem(item.id));
-      actions.appendChild(editBtn); actions.appendChild(del);
-
-      row.appendChild(dot); row.appendChild(check);
-      row.appendChild(info); row.appendChild(actions);
-      group.appendChild(row);
     });
-    itemsList.appendChild(group);
-  });
+
+    storeOrder.forEach(sid => {
+      const storeItems = byStore[sid];
+      if (!storeItems || storeItems.length === 0) return;
+
+      const storeGroup = document.createElement('div');
+      storeGroup.className = 'store-group';
+
+      const storeHeader = document.createElement('div');
+      storeHeader.className = `store-group-header ${getStoreClass(sid)}`;
+      storeHeader.textContent = getStoreLabel(sid);
+      storeGroup.appendChild(storeHeader);
+
+      // Sub-group by category
+      const byCategory = {};
+      storeItems.forEach(item => {
+        if (!byCategory[item.category]) byCategory[item.category] = [];
+        byCategory[item.category].push(item);
+      });
+
+      Object.entries(byCategory).forEach(([cat, catItems]) => {
+        const catGroup = document.createElement('div');
+        catGroup.className = 'category-group';
+        const catLabel = document.createElement('span');
+        catLabel.className = 'category-label'; catLabel.textContent = cat;
+        catGroup.appendChild(catLabel);
+        // No store tag needed inside a store group; show or-store if present
+        catItems.forEach(item => catGroup.appendChild(buildItemRow(item, false)));
+        storeGroup.appendChild(catGroup);
+      });
+
+      itemsList.appendChild(storeGroup);
+    });
+
+  } else {
+    // ── SINGLE STORE TAB: group by category only ──
+    const sorted = [...filtered].sort((a, b) => {
+      if (a.checked !== b.checked) return a.checked ? 1 : -1;
+      return a.category < b.category ? -1 : a.category > b.category ? 1 : 0;
+    });
+
+    const groups = {};
+    sorted.forEach(item => { if (!groups[item.category]) groups[item.category] = []; groups[item.category].push(item); });
+
+    Object.entries(groups).forEach(([cat, catItems]) => {
+      const group = document.createElement('div');
+      group.className = 'category-group';
+      const label = document.createElement('span');
+      label.className = 'category-label'; label.textContent = cat;
+      group.appendChild(label);
+      catItems.forEach(item => group.appendChild(buildItemRow(item, !!item.store2)));
+      itemsList.appendChild(group);
+    });
+  }
 }
 
 // ── RENDER WISHLIST ───────────────────────────
