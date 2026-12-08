@@ -672,3 +672,112 @@ main {
   padding: 8px 4px;
   text-align: center;
 }
+
+/* ─── LATER TOGGLE (add form) ────────────── */
+.later-row {
+  margin-top: 4px;
+}
+.later-toggle {
+  background: none;
+  border: 1px dashed var(--border);
+  border-radius: 20px;
+  padding: 5px 14px;
+  font-size: 12px;
+  font-family: 'Inter', sans-serif;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.later-toggle:hover {
+  border-color: #f59e0b;
+  color: #f59e0b;
+}
+.later-toggle.later-active {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: #f59e0b;
+  border-style: solid;
+  color: #f59e0b;
+  font-weight: 600;
+}
+
+/* ─── LATER SECTION ──────────────────────── */
+.later-section {
+  margin-top: 10px;
+  border-top: 1px dashed var(--border);
+  padding-top: 6px;
+}
+.later-header {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #f59e0b;
+  padding: 4px 2px 6px;
+  opacity: 0.85;
+}
+
+/* ─── LATER ITEM ROW ─────────────────────── */
+.item-row.item-later {
+  opacity: 0.65;
+  background: rgba(245, 158, 11, 0.04);
+  border-left: 2px dashed rgba(245, 158, 11, 0.4);
+  border-radius: 8px;
+  padding-left: 8px;
+}
+.item-row.item-later .item-name {
+  text-decoration: none;
+  color: var(--text-secondary);
+  font-style: italic;
+}
+
+/* ─── DEFER BUTTON (clock icon on active items) ── */
+.btn-defer {
+  background: none;
+  border: none;
+  font-size: 15px;
+  cursor: pointer;
+  opacity: 0.4;
+  padding: 2px 4px;
+  border-radius: 4px;
+  transition: opacity 0.15s;
+  line-height: 1;
+}
+.btn-defer:hover { opacity: 1; }
+
+/* ─── "NEED IT" BUTTON (on later items) ─── */
+.btn-move-to-list {
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  color: #f59e0b;
+  font-size: 11px;
+  font-weight: 600;
+  font-family: 'Inter', sans-serif;
+  padding: 4px 10px;
+  border-radius: 20px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+.btn-move-to-list:hover {
+  background: rgba(245, 158, 11, 0.25);
+  border-color: #f59e0b;
+}
+
+/* ─── EDIT MODAL LATER CHECKBOX ─────────── */
+.edit-later-group {
+  margin-top: 4px;
+}
+.later-check-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.later-check-label input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #f59e0b;
+  cursor: pointer;
+}

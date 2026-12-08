@@ -1,5 +1,5 @@
 // =============================================
-// CART v3 — Grocery List + Wishlist
+// CART v6 — Grocery List + Wishlist + Later
 // =============================================
 
 const SUPABASE_URL = 'https://zkhkfusorbpylasmitrd.supabase.co';
@@ -18,6 +18,7 @@ let noteOpen = false;
 let wishNoteOpen = false;
 let orOpen = false;
 let editOrOpen = false;
+let addLater = false;
 let editingItem = null;
 let promotingWish = null;
 let customStores = JSON.parse(localStorage.getItem('customStores') || '[]');
@@ -77,6 +78,7 @@ const qtyPlus         = document.getElementById('qty-plus');
 const noteToggle      = document.getElementById('note-toggle');
 const noteInput       = document.getElementById('note-input');
 const orToggle        = document.getElementById('or-toggle');
+const laterToggle     = document.getElementById('later-toggle');
 const itemDetails     = document.getElementById('item-details');
 const suggestionsEl   = document.getElementById('suggestions');
 const aiHint          = document.getElementById('ai-hint');
@@ -123,6 +125,7 @@ const editQtyDisplay  = document.getElementById('edit-qty-display');
 const editQtyMinus    = document.getElementById('edit-qty-minus');
 const editQtyPlus     = document.getElementById('edit-qty-plus');
 const editNote        = document.getElementById('edit-note');
+const editLater       = document.getElementById('edit-later');
 const editCancel      = document.getElementById('edit-cancel');
 const editSave        = document.getElementById('edit-save');
 
@@ -230,6 +233,12 @@ orToggle.addEventListener('click', () => {
   orOpen = !orOpen;
   store2Group.style.display = orOpen ? 'block' : 'none';
   orToggle.textContent = orOpen ? '− Remove "or" store' : '+ Add "or" store';
+});
+
+laterToggle.addEventListener('click', () => {
+  addLater = !addLater;
+  laterToggle.classList.toggle('later-active', addLater);
+  laterToggle.textContent = addLater ? '⏰ Saving for Later' : '⏰ Save for Later';
 });
 
 btnClear.addEventListener('click', () => { modalOverlay.style.display = 'flex'; });
@@ -342,7 +351,9 @@ async function addItem() {
     store2: orOpen ? storeSelect2.value : null,
     category: categorySelect.value, quantity: qty,
     note: noteOpen ? noteInput.value.trim() : '',
-    checked: false, created_at: new Date().toISOString(),
+    checked: false,
+    later: addLater,
+    created_at: new Date().toISOString(),
   });
   if (error) { console.error(error); return; }
   itemInput.value = ''; itemDetails.style.display = 'none';
@@ -350,6 +361,7 @@ async function addItem() {
   qty = 1; qtyDisplay.textContent = '1';
   noteOpen = false; noteInput.style.display = 'none'; noteInput.value = ''; noteToggle.textContent = '+ Add note';
   orOpen = false; store2Group.style.display = 'none'; orToggle.textContent = '+ Add "or" store';
+  addLater = false; laterToggle.classList.remove('later-active'); laterToggle.textContent = '⏰ Save for Later';
   itemInput.focus();
 }
 
@@ -374,6 +386,11 @@ async function addWish() {
 // ── TOGGLE CHECK ──────────────────────────────
 async function toggleCheck(id, current) {
   await db.from('grocery_items').update({ checked: !current }).eq('id', id);
+}
+
+// ── TOGGLE LATER ──────────────────────────────
+async function toggleLater(id, currentLater) {
+  await db.from('grocery_items').update({ later: !currentLater, checked: false }).eq('id', id);
 }
 
 // ── DELETE ────────────────────────────────────
@@ -405,7 +422,8 @@ promoteConfirm.addEventListener('click', async () => {
     name: promotingWish.name, store: promotingWish.store,
     store2: null, category: autoCategory(promotingWish.name),
     quantity: 1, note: promotingWish.note || '',
-    checked: false, created_at: new Date().toISOString(),
+    checked: false, later: false,
+    created_at: new Date().toISOString(),
   });
   promoteModal.style.display = 'none';
   promotingWish = null;
@@ -416,6 +434,7 @@ function openEdit(item) {
   editingItem = item; editQty = item.quantity || 1;
   editName.value = item.name; editCategory.value = item.category;
   editQtyDisplay.textContent = editQty; editNote.value = item.note || '';
+  editLater.checked = !!item.later;
   populateStoreSelects(); editStore.value = item.store;
   if (item.store2) {
     editOrOpen = true; editStore2Group.style.display = 'block';
@@ -436,23 +455,21 @@ editSave.addEventListener('click', async () => {
   await db.from('grocery_items').update({
     name: editName.value.trim(), store: editStore.value,
     store2: editOrOpen ? editStore2.value : null,
-    category: editCategory.value, quantity: editQty, note: editNote.value.trim(),
+    category: editCategory.value, quantity: editQty,
+    note: editNote.value.trim(),
+    later: editLater.checked,
   }).eq('id', editingItem.id);
   editModal.style.display = 'none'; editingItem = null;
 });
 
 // ── BUILD ITEM ROW ────────────────────────────
 function buildItemRow(item, showStoreTag) {
+  const isLater = !!item.later;
   const row = document.createElement('div');
-  row.className = `item-row${item.checked ? ' checked' : ''}`;
+  row.className = `item-row${item.checked ? ' checked' : ''}${isLater ? ' item-later' : ''}`;
 
   const dot = document.createElement('div');
   dot.className = `store-dot ${getStoreClass(item.store)}`;
-
-  const check = document.createElement('button');
-  check.className = `item-check${item.checked ? ' checked' : ''}`;
-  check.innerHTML = item.checked ? '✓' : '';
-  check.addEventListener('click', () => toggleCheck(item.id, item.checked));
 
   const info = document.createElement('div');
   info.className = 'item-info';
@@ -487,38 +504,133 @@ function buildItemRow(item, showStoreTag) {
 
   const actions = document.createElement('div');
   actions.className = 'item-actions';
+
   const editBtn = document.createElement('button');
   editBtn.className = 'item-edit'; editBtn.innerHTML = '✏️';
   editBtn.addEventListener('click', () => openEdit(item));
   const del = document.createElement('button');
   del.className = 'item-delete'; del.innerHTML = '×';
   del.addEventListener('click', () => deleteItem(item.id));
-  actions.appendChild(editBtn); actions.appendChild(del);
 
-  row.appendChild(dot); row.appendChild(check);
-  row.appendChild(info); row.appendChild(actions);
+  if (isLater) {
+    // Later items: dot | info | [→ Need it] [edit] [×]
+    const moveBtn = document.createElement('button');
+    moveBtn.className = 'btn-move-to-list';
+    moveBtn.textContent = '→ Need it';
+    moveBtn.title = 'Move to active list';
+    moveBtn.addEventListener('click', () => toggleLater(item.id, true));
+    actions.appendChild(moveBtn);
+    actions.appendChild(editBtn);
+    actions.appendChild(del);
+    row.appendChild(dot);
+    row.appendChild(info);
+    row.appendChild(actions);
+  } else {
+    // Active items: [check] dot | info | [⏰] [edit] [×]
+    const check = document.createElement('button');
+    check.className = `item-check${item.checked ? ' checked' : ''}`;
+    check.innerHTML = item.checked ? '✓' : '';
+    check.addEventListener('click', () => toggleCheck(item.id, item.checked));
+
+    const deferBtn = document.createElement('button');
+    deferBtn.className = 'btn-defer';
+    deferBtn.title = 'Save for later';
+    deferBtn.innerHTML = '⏰';
+    deferBtn.addEventListener('click', () => toggleLater(item.id, false));
+    actions.appendChild(deferBtn);
+    actions.appendChild(editBtn);
+    actions.appendChild(del);
+
+    row.appendChild(check);
+    row.appendChild(dot);
+    row.appendChild(info);
+    row.appendChild(actions);
+  }
   return row;
+}
+
+// ── RENDER CATEGORY BLOCK (now or later) ──────
+function renderCategoryBlock(catItems, showStoreTag) {
+  const frag = document.createDocumentFragment();
+  catItems.forEach(item => frag.appendChild(buildItemRow(item, showStoreTag)));
+  return frag;
+}
+
+// ── RENDER STORE SECTION (now + later) ────────
+function renderStoreSection(storeItems, showStoreTag, container) {
+  const nowItems    = storeItems.filter(i => !i.later);
+  const laterItems  = storeItems.filter(i =>  i.later);
+
+  // Sort each group by category, checked last
+  const sortFn = (a, b) => {
+    if (a.checked !== b.checked) return a.checked ? 1 : -1;
+    return a.category < b.category ? -1 : a.category > b.category ? 1 : 0;
+  };
+
+  // ── Now items grouped by category ──
+  const nowByCategory = {};
+  [...nowItems].sort(sortFn).forEach(item => {
+    if (!nowByCategory[item.category]) nowByCategory[item.category] = [];
+    nowByCategory[item.category].push(item);
+  });
+
+  Object.entries(nowByCategory).forEach(([cat, catItems]) => {
+    const catGroup = document.createElement('div');
+    catGroup.className = 'category-group';
+    const catLabel = document.createElement('span');
+    catLabel.className = 'category-label'; catLabel.textContent = cat;
+    catGroup.appendChild(catLabel);
+    catGroup.appendChild(renderCategoryBlock(catItems, showStoreTag));
+    container.appendChild(catGroup);
+  });
+
+  // ── Later items ──
+  if (laterItems.length > 0) {
+    const laterSection = document.createElement('div');
+    laterSection.className = 'later-section';
+
+    const laterHeader = document.createElement('div');
+    laterHeader.className = 'later-header';
+    laterHeader.textContent = `⏰ Later (${laterItems.length})`;
+    laterSection.appendChild(laterHeader);
+
+    // Group later items by category too
+    const laterByCategory = {};
+    [...laterItems].sort(sortFn).forEach(item => {
+      if (!laterByCategory[item.category]) laterByCategory[item.category] = [];
+      laterByCategory[item.category].push(item);
+    });
+
+    Object.entries(laterByCategory).forEach(([cat, catItems]) => {
+      const catGroup = document.createElement('div');
+      catGroup.className = 'category-group';
+      const catLabel = document.createElement('span');
+      catLabel.className = 'category-label'; catLabel.textContent = cat;
+      catGroup.appendChild(catLabel);
+      catGroup.appendChild(renderCategoryBlock(catItems, showStoreTag));
+      laterSection.appendChild(catGroup);
+    });
+
+    container.appendChild(laterSection);
+  }
 }
 
 // ── RENDER GROCERY LIST ───────────────────────
 function renderList() {
   const filtered = activeStore === 'all'
     ? items : items.filter(i => i.store === activeStore || i.store2 === activeStore);
-  const hasChecked = filtered.some(i => i.checked);
+  const hasChecked = filtered.some(i => i.checked && !i.later);
   listActions.style.display = hasChecked ? 'block' : 'none';
   emptyState.style.display = filtered.length === 0 ? 'block' : 'none';
   itemsList.innerHTML = '';
 
   if (activeStore === 'all') {
-    // ── ALL TAB: group by store first, then category within each store ──
+    // ── ALL TAB: group by store first ──
     const storeOrder = getAllStores().map(s => s.id);
     const byStore = {};
     storeOrder.forEach(sid => { byStore[sid] = []; });
 
-    [...filtered].sort((a, b) => {
-      if (a.checked !== b.checked) return a.checked ? 1 : -1;
-      return a.category < b.category ? -1 : a.category > b.category ? 1 : 0;
-    }).forEach(item => {
+    filtered.forEach(item => {
       if (byStore[item.store] !== undefined) {
         byStore[item.store].push(item);
       } else {
@@ -539,46 +651,13 @@ function renderList() {
       storeHeader.textContent = getStoreLabel(sid);
       storeGroup.appendChild(storeHeader);
 
-      // Sub-group by category
-      const byCategory = {};
-      storeItems.forEach(item => {
-        if (!byCategory[item.category]) byCategory[item.category] = [];
-        byCategory[item.category].push(item);
-      });
-
-      Object.entries(byCategory).forEach(([cat, catItems]) => {
-        const catGroup = document.createElement('div');
-        catGroup.className = 'category-group';
-        const catLabel = document.createElement('span');
-        catLabel.className = 'category-label'; catLabel.textContent = cat;
-        catGroup.appendChild(catLabel);
-        // No store tag needed inside a store group; show or-store if present
-        catItems.forEach(item => catGroup.appendChild(buildItemRow(item, false)));
-        storeGroup.appendChild(catGroup);
-      });
-
+      renderStoreSection(storeItems, false, storeGroup);
       itemsList.appendChild(storeGroup);
     });
 
   } else {
-    // ── SINGLE STORE TAB: group by category only ──
-    const sorted = [...filtered].sort((a, b) => {
-      if (a.checked !== b.checked) return a.checked ? 1 : -1;
-      return a.category < b.category ? -1 : a.category > b.category ? 1 : 0;
-    });
-
-    const groups = {};
-    sorted.forEach(item => { if (!groups[item.category]) groups[item.category] = []; groups[item.category].push(item); });
-
-    Object.entries(groups).forEach(([cat, catItems]) => {
-      const group = document.createElement('div');
-      group.className = 'category-group';
-      const label = document.createElement('span');
-      label.className = 'category-label'; label.textContent = cat;
-      group.appendChild(label);
-      catItems.forEach(item => group.appendChild(buildItemRow(item, !!item.store2)));
-      itemsList.appendChild(group);
-    });
+    // ── SINGLE STORE TAB ──
+    renderStoreSection(filtered, !!filtered.find(i => i.store2), itemsList);
   }
 }
 
@@ -598,7 +677,6 @@ function renderWishes() {
   ramonEmpty.style.display = ramonList.length === 0 ? 'block' : 'none';
   loeyEmpty.style.display = loeyList.length === 0 ? 'block' : 'none';
 
-  // Clear existing wish rows
   [...ramonWishes.querySelectorAll('.wish-row')].forEach(el => el.remove());
   [...loeyWishes.querySelectorAll('.wish-row')].forEach(el => el.remove());
 
